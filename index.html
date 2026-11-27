@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'" />
+  <title>PII Scrubber — Client-Side Data Sanitization</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-left">
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true">🛡️</span>
+        <div>
+          <h1>PII Scrubber</h1>
+          <p class="subtitle">Browser-only data sanitization &amp; audit tool</p>
+        </div>
+      </div>
+      <span class="privacy-badge" title="Strict CSP connect-src 'none' enforced">
+        🔒 100% client-side. Your data never leaves this browser.
+      </span>
+    </div>
+    <div class="header-actions">
+      <a href="tests.html" class="btn btn-ghost" target="_blank" rel="noopener">Run Unit Tests</a>
+      <button id="themeToggleBtn" type="button" class="btn btn-ghost" aria-label="Toggle dark mode">
+        🌙 Dark Mode
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Controls & Input Section -->
+    <section class="card controls-card">
+      <div class="toolbar">
+        <div class="toolbar-group">
+          <label for="fileInput" class="btn btn-secondary file-label">
+            📂 Upload .txt / .csv
+            <input id="fileInput" type="file" accept=".txt,.csv,text/plain,text/csv" hidden />
+          </label>
+          <button id="loadSampleBtn" type="button" class="btn btn-secondary">
+            ✨ Load Sample Noisy Text
+          </button>
+          <button id="clearBtn" type="button" class="btn btn-danger-outline">
+            🗑️ Clear All
+          </button>
+          <span id="fileMeta" class="file-meta"></span>
+        </div>
+
+        <div class="toolbar-group">
+          <label class="checkbox-inline" title="Preserve CSV rows, commas, and quotes cell by cell">
+            <input id="csvModeToggle" type="checkbox" />
+            <span>CSV Structure Mode</span>
+          </label>
+          <button id="copyBtn" type="button" class="btn btn-secondary">
+            📋 Copy Sanitized
+          </button>
+          <button id="downloadBtn" type="button" class="btn btn-primary">
+            ⬇️ Download Sanitized File
+          </button>
+        </div>
+      </div>
+
+      <div class="input-wrapper">
+        <label for="rawInput" class="sr-only">Raw text input</label>
+        <textarea
+          id="rawInput"
+          rows="7"
+          spellcheck="false"
+          placeholder="Paste raw logs, customer records, or CSV data here — or upload a .txt / .csv file above..."
+        ></textarea>
+      </div>
+
+      <!-- Redaction Mode & Entity Toggles -->
+      <div class="settings-grid">
+        <div class="setting-block">
+          <h2 class="section-label">Redaction Mode</h2>
+          <div class="mode-selector" role="radiogroup" aria-label="Redaction Mode">
+            <label class="mode-option">
+              <input type="radio" name="redactionMode" value="full" checked />
+              <span>
+                <strong>Full Mask</strong>
+                <small>[REDACTED_TYPE] or [REDACTED]</small>
+              </span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="redactionMode" value="partial" />
+              <span>
+                <strong>Partial Mask</strong>
+                <small>Keep last 4 / domain context</small>
+              </span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="redactionMode" value="pseudo" />
+              <span>
+                <strong>Consistent Pseudonymization</strong>
+                <small>EMAIL_01, PHONE_01, CARD_01…</small>
+              </span>
+            </label>
+          </div>
+          <label id="typedMaskWrapper" class="checkbox-inline sub-option">
+            <input id="typedFullMaskToggle" type="checkbox" checked />
+            <span>Include entity type in Full Mask label (e.g. [REDACTED_EMAIL])</span>
+          </label>
+        </div>
+
+        <div class="setting-block">
+          <h2 class="section-label">Entity Filters &amp; Colour Legend</h2>
+          <div id="entityFilters" class="entity-filters">
+            <label class="entity-chip" data-type="EMAIL">
+              <input type="checkbox" value="EMAIL" checked />
+              <span class="swatch swatch-EMAIL"></span>
+              <span>EMAIL</span>
+              <span class="chip-count" id="count-EMAIL">0</span>
+            </label>
+            <label class="entity-chip" data-type="PHONE">
+              <input type="checkbox" value="PHONE" checked />
+              <span class="swatch swatch-PHONE"></span>
+              <span>PHONE</span>
+              <span class="chip-count" id="count-PHONE">0</span>
+            </label>
+            <label class="entity-chip" data-type="IP_ADDRESS">
+              <input type="checkbox" value="IP_ADDRESS" checked />
+              <span class="swatch swatch-IP_ADDRESS"></span>
+              <span>IP_ADDRESS</span>
+              <span class="chip-count" id="count-IP_ADDRESS">0</span>
+            </label>
+            <label class="entity-chip" data-type="PAN">
+              <input type="checkbox" value="PAN" checked />
+              <span class="swatch swatch-PAN"></span>
+              <span>PAN</span>
+              <span class="chip-count" id="count-PAN">0</span>
+            </label>
+            <label class="entity-chip" data-type="AADHAAR">
+              <input type="checkbox" value="AADHAAR" checked />
+              <span class="swatch swatch-AADHAAR"></span>
+              <span>AADHAAR</span>
+              <span class="chip-count" id="count-AADHAAR">0</span>
+            </label>
+            <label class="entity-chip" data-type="CREDIT_CARD">
+              <input type="checkbox" value="CREDIT_CARD" checked />
+              <span class="swatch swatch-CREDIT_CARD"></span>
+              <span>CREDIT_CARD</span>
+              <span class="chip-count" id="count-CREDIT_CARD">0</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Audit Summary Bar -->
+    <section class="summary-bar" aria-live="polite">
+      <div class="stat-card">
+        <span class="stat-label">Total Entities Found</span>
+        <strong id="totalEntitiesStat" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Luhn-Failed Skipped</span>
+        <strong id="luhnFailedStat" class="stat-value stat-muted">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Input Size</span>
+        <strong id="inputSizeStat" class="stat-value">0 B</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Sanitize Time</span>
+        <strong id="perfStat" class="stat-value">0 ms</strong>
+      </div>
+    </section>
+
+    <!-- Large Input Preview Notice -->
+    <div id="largePreviewBanner" class="banner hidden">
+      <span id="largePreviewText"></span>
+      <div class="banner-actions">
+        <button id="prevChunkBtn" type="button" class="btn btn-ghost btn-sm">← Previous</button>
+        <button id="nextChunkBtn" type="button" class="btn btn-ghost btn-sm">Next →</button>
+      </div>
+    </div>
+
+    <!-- Side-by-Side Diff View -->
+    <section class="diff-grid">
+      <div class="card diff-panel">
+        <div class="panel-header">
+          <h2>Original Text (Detected PII)</h2>
+          <span class="panel-hint">Synchronized scroll</span>
+        </div>
+        <pre id="originalDiff" class="diff-content" tabindex="0"></pre>
+      </div>
+
+      <div class="card diff-panel">
+        <div class="panel-header">
+          <h2>Sanitized Output</h2>
+          <span id="activeModeBadge" class="mode-badge">Full Mask</span>
+        </div>
+        <pre id="sanitizedDiff" class="diff-content" tabindex="0"></pre>
+      </div>
+    </section>
+
+    <!-- Pseudonymization Mapping Table -->
+    <section id="mappingSection" class="card mapping-card hidden">
+      <div class="panel-header">
+        <div>
+          <h2>Pseudonymization Mapping Table</h2>
+          <p class="subtitle">Consistent placeholders across the entire document</p>
+        </div>
+        <label class="checkbox-inline">
+          <input id="revealOriginalsToggle" type="checkbox" />
+          <span>Reveal original values</span>
+        </label>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Placeholder</th>
+              <th>Entity Type</th>
+              <th>Occurrences</th>
+              <th id="originalColHeader" class="hidden">Original Value</th>
+            </tr>
+          </thead>
+          <tbody id="mappingTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; style-src 'self' 'unsafe-inline'" />
+  <title>PII Scrubber — Unit Tests</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      max-width: 860px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    h1 { font-size: 1.5rem; margin-bottom: 0.5rem; }
+    .summary {
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+      font-weight: 600;
+    }
+    .summary.pass { background: #064e3b; color: #6ee7b7; }
+    .summary.fail { background: #7f1d1d; color: #fca5a5; }
+    ul { list-style: none; padding: 0; }
+    li {
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid #1e293b;
+      display: flex;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .badge-pass { color: #34d399; font-weight: 700; }
+    .badge-fail { color: #f87171; font-weight: 700; }
+    .detail { color: #fca5a5; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <h1>PII Scrubber — Client-Side Unit Tests</h1>
+  <div id="summary" class="summary">Running tests...</div>
+  <ul id="results"></ul>
+
+  <script type="module">
+    import { runAllTests } from './tests.js';
+
+    const results = runAllTests();
+    const list = document.getElementById('results');
+    const summary = document.getElementById('summary');
+    let failed = 0;
+
+    for (const r of results) {
+      if (!r.passed) failed++;
+      const li = document.createElement('li');
+
+      const left = document.createElement('div');
+      const title = document.createElement('span');
+      title.textContent = r.name;
+      left.appendChild(title);
+
+      if (r.detail) {
+        const detail = document.createElement('div');
+        detail.className = 'detail';
+        detail.textContent = r.detail;
+        left.appendChild(detail);
+      }
+
+      const badge = document.createElement('span');
+      badge.className = r.passed ? 'badge-pass' : 'badge-fail';
+      badge.textContent = r.passed ? 'PASS' : 'FAIL';
+
+      li.appendChild(left);
+      li.appendChild(badge);
+      list.appendChild(li);
+    }
+
+    summary.className = `summary ${failed === 0 ? 'pass' : 'fail'}`;
+    summary.textContent = `${results.length - failed} / ${results.length} tests passed (${failed} failed)`;
+  </script>
+</body>
+</html>
